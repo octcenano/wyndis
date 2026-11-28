@@ -1,12 +1,12 @@
 @echo off
-title Wyndis v2.0 — Professional Windows Security Auditor
+title Wyndis v5.0 — Professional Windows Security Auditor
 setlocal enabledelayedexpansion
 
 chcp 65001 >nul 2>&1
 
 echo.
 echo  ╔══════════════════════════════════════════════════════╗
-echo  ║          Wyndis v2.0 — Security Auditor             ║
+echo  ║          Wyndis v5.0 — Security Auditor             ║
 echo  ║   MIT License | Open Source | 300+ Security Checks  ║
 echo  ║   https://wyndis-download-ce9eb.web.app             ║
 echo  ╚══════════════════════════════════════════════════════╝

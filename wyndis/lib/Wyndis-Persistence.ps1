@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Wyndis - Persistence Advanced (WMI, COM, IFEO, Shim, AppInit) v4.0
+# Wyndis - Persistence Advanced (WMI, COM, IFEO, Shim, AppInit) v5.0
 
 function Invoke-WyndisPersistenceAudit {
     try {

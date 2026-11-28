@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Wyndis - LOLBin Detection (Living Off The Land) v4.0
+# Wyndis - LOLBin Detection (Living Off The Land) v5.0
 
 function Invoke-WyndisLOLBinsAudit {
     $lolBins = @(

@@ -2,7 +2,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Wyndis v4.0 - Enterprise Security Advisor para Windows
+    Wyndis v5.0 - Enterprise Security Advisor para Windows
 .DESCRIPTION
     Auditor de seguridad Purple Team / Enterprise con simulación de ataque,
     hardening reversible, timeline, confidence scoring, dual-mode reports.
@@ -36,7 +36,7 @@ param(
     [switch]$NoPdf,
     [string]$ReportPath,
 
-    # Enterprise Report v4.0
+    # Enterprise Report v5.0
     [switch]$EnterpriseReport,
     [switch]$ExecutiveOnly,
     [switch]$TechnicalOnly,
@@ -50,7 +50,7 @@ param(
     [switch]$HardeningDryRun,
     [string]$HardeningCategory,
 
-    # Security Advisor v4.0
+    # Security Advisor v5.0
     [switch]$SecurityAdvisor,
     [switch]$SimulateAttack,
     [switch]$GenerateRoadmap,
@@ -70,7 +70,7 @@ param(
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
-$Script:WyndisVersion = '4.0.0'
+$Script:WyndisVersion = '5.0.0'
 $Script:WyndisStartTime = Get-Date
 $Script:Findings = [System.Collections.Generic.List[object]]::new()
 $Script:ReportLines = [System.Collections.Generic.List[string]]::new()
@@ -96,14 +96,14 @@ function Start-Wyndis {
 
     # Modo Hardening Engine (no requiere auditoría previa)
     if ($Hardening) {
-        Write-WyndisSection 'MODO HARDENING v4.0 (Reversible, Transparente, Seguro)'
+        Write-WyndisSection 'MODO HARDENING v5.0 (Reversible, Transparente, Seguro)'
         Invoke-WyndisHardening -AutoConfirm:$HardeningAuto -DryRun:$HardeningDryRun -OnlyCategories $(if ($HardeningCategory) { @($HardeningCategory -split ',') })
         return
     }
 
     # Modo Security Advisor (simulación de ataque + roadmap)
     if ($SecurityAdvisor) {
-        Write-WyndisSection 'SECURITY ADVISOR v4.0 - Simulación de Ataque Real'
+        Write-WyndisSection 'SECURITY ADVISOR v5.0 - Simulación de Ataque Real'
         Invoke-WyndisSecurityAdvisor -SimulateAttack:$SimulateAttack -GenerateRoadmap:$GenerateRoadmap -ConfidenceThreshold $AdvisorConfidenceThreshold
         return
     }
@@ -262,9 +262,9 @@ function Start-Wyndis {
     # Save snapshot for history/timeline
     Save-WyndisAuditSnapshot -Score $score
 
-    # Enterprise Report v4.0
+    # Enterprise Report v5.0
     if ($EnterpriseReport) {
-        Write-WyndisSection 'GENERANDO INFORME ENTERPRISE v4.0 (Dual-Mode + Timeline + Confidence)'
+        Write-WyndisSection 'GENERANDO INFORME ENTERPRISE v5.0 (Dual-Mode + Timeline + Confidence)'
         Export-WyndisEnterpriseReport -Score $score -ExecutiveOnly:$ExecutiveOnly -TechnicalOnly:$TechnicalOnly `
             -IncludeTimeline:$IncludeTimeline -IncludeConfidence:$IncludeConfidence -ExportJson:$ExportJson
         return
@@ -285,7 +285,7 @@ function Start-Wyndis {
     Write-Host ''
     Write-WyndisInfo "Auditoría completada en $($Script:AuditDuration) segundos."
     Write-WyndisInfo "Módulos ejecutados: $Script:ModulesExecuted | Hallazgos: $($score.Total)"
-    Write-WyndisInfo 'Wyndis v4.0 - 100% gratuito bajo licencia MIT.'
+    Write-WyndisInfo 'Wyndis v5.0 - 100% gratuito bajo licencia MIT.'
     Write-WyndisInfo 'Web: https://github.com/octcenano/wyndis | Contacto: wyndis.help@gmail.com'
 }
 

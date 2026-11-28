@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Wyndis - Hardening Engine v4.0 (Test / Action / Rollback)
+# Wyndis - Hardening Engine v5.0 (Test / Action / Rollback)
 
 $Script:WyndisHardeningResults = [System.Collections.Generic.List[object]]::new()
 

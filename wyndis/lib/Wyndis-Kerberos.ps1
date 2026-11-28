@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Wyndis - Kerberos Deep Audit v4.0
+# Wyndis - Kerberos Deep Audit v5.0
 
 function Invoke-WyndisKerberosAudit {
     $nc = $null

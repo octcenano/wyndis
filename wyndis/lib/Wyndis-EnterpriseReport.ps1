@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Wyndis - Enterprise Report v4.0 (Dual-Mode PDF, History JSON export, Text report)
+# Wyndis - Enterprise Report v5.0 (Dual-Mode PDF, History JSON export, Text report)
 
 function Export-WyndisEnterpriseReport {
     param(

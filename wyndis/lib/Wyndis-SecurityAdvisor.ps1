@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Wyndis - Security Advisor v4.0 (Simulación de ataque MITRE ATT&CK + Roadmap)
+# Wyndis - Security Advisor v5.0 (Simulación de ataque MITRE ATT&CK + Roadmap)
 
 $global:WyndisAttackSimulation = @()
 $global:WyndisRoadmap = @()

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Wyndis - AD CS Audit (ESC1-ESC13) v4.0
+# Wyndis - AD CS Audit (ESC1-ESC13) v5.0
 
 function Invoke-WyndisADCS {
     $nc = $null

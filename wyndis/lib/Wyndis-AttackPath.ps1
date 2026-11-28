@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Wyndis - Attack Path Analysis (Purple Team v4.0)
+# Wyndis - Attack Path Analysis (Purple Team v5.0)
 
 function Invoke-WyndisAttackPathAudit {
     $isDomain = $false

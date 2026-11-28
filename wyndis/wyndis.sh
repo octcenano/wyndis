@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # shellcheck disable=SC2155
-# Wyndis v4.0 - Linux Security Auditor (Bash port)
+# Wyndis v5.0 - Linux Security Auditor (Bash port)
 # https://github.com/octcenano/wyndis
 #
 # Professional Linux security auditor with 200+ checks across 20 modules
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 # ─── GLOBALS ──────────────────────────────────────────────────────────────
-WYNDIS_VERSION="4.0.0"
+WYNDIS_VERSION="5.0.0"
 WYNDIS_START_TIME=$(date +%s)
 declare -A FINDINGS
 FINDINGS_COUNT=0
@@ -249,7 +249,9 @@ module_ssh() {
     check_ssh_setting() {
         local setting="$1" expected="$2" finding_id="$3" severity="${4:-Warning}" msg="$5"
         local actual=$(grep -i "^${setting}" "$sshd_config" 2>/dev/null | awk '{print $2}' | head -1)
-        actual=${actual:-$(grep -i "^#${setting}" "$sshd_config" 2>/dev/null | awk '{print $3}' | head -1)}
+        local commented
+        commented=$(grep -i "^#${setting}" "$sshd_config" 2>/dev/null | awk '{print $3}' | head -1 || true)
+        actual=${actual:-$commented}
         actual=${actual:-"NOT SET (default)"}
         if [[ "$actual" == "$expected" ]] || [[ "$actual" =~ ^$expected$ ]]; then
             write_ok "SSH $setting: $actual"
@@ -954,7 +956,7 @@ module_summary() {
     echo ""
 }
 
-# ─── HARDENING ENGINE v4.0 ──────────────────────────────────────────────
+# ─── HARDENING ENGINE v5.0 ──────────────────────────────────────────────
 
 wyndis_backup_dir() {
     local dir="/var/backups/wyndis"
@@ -1125,7 +1127,7 @@ run_hardening() {
     if [[ $EUID -ne 0 ]]; then
         write_warn "Sin root: el dry-run muestra las acciones, pero necesitas sudo para aplicarlas."
     fi
-    write_section "HARDENING ENGINE v4.0 (modo: $HARDENING_MODE)"
+    write_section "HARDENING ENGINE v5.0 (modo: $HARDENING_MODE)"
     if [[ "$HARDENING_MODE" == "dry" ]]; then
         write_info "MODO DRY-RUN: no se aplicará ningún cambio."
     fi
@@ -1156,7 +1158,7 @@ run_hardening() {
     write_info "Hardening finalizado (modo: $HARDENING_MODE). Backups en /var/backups/wyndis."
 }
 
-# ─── HISTORY & TIMELINE v4.0 ────────────────────────────────────────────
+# ─── HISTORY & TIMELINE v5.0 ────────────────────────────────────────────
 
 list_history_files() {
     local f
@@ -1293,7 +1295,7 @@ export_history() {
     write_ok "Historial exportado (${#files[@]} auditorías): $outfile"
 }
 
-# ─── SECURITY ADVISOR v4.0 (MITRE ATT&CK) ───────────────────────────────
+# ─── SECURITY ADVISOR v5.0 (MITRE ATT&CK) ───────────────────────────────
 
 finding_confidence() {
     if [[ "$1" == "Critical" ]]; then echo 90; else echo 75; fi
@@ -1357,7 +1359,7 @@ run_security_advisor() {
     fi
 }
 
-# ─── ENTERPRISE REPORT v4.0 (Dual-Mode) ─────────────────────────────────
+# ─── ENTERPRISE REPORT v5.0 (Dual-Mode) ─────────────────────────────────
 
 generate_enterprise_report() {
     local base="$1"
@@ -1637,6 +1639,8 @@ parse_args() {
             --include-timeline) INCLUDE_TIMELINE=true; ENTERPRISE_REPORT=true; shift ;;
             --include-confidence) INCLUDE_CONFIDENCE=true; ENTERPRISE_REPORT=true; shift ;;
 
+            --version) printf 'Wyndis %s\n' "$WYNDIS_VERSION"; exit 0 ;;
+
             -h|--help)
                 cat <<EOF
 Wyndis v$WYNDIS_VERSION - Linux Security Auditor
@@ -1648,26 +1652,27 @@ Options:
       --no-pdf               Skip PDF generation (requires wkhtmltopdf)
   -r, --report PATH          Save JSON/HTML report to PATH
   -h, --help                 Show this help
+      --version                Print version and exit
 
-Hardening Engine v4.0:
+Hardening Engine v5.0:
       --hardening            Interactive hardening (confirm each fix)
       --hardening-dry-run    Simulate hardening (zero risk, no changes)
       --hardening-auto       Apply hardening with confirmation
       --hardening-category LIST  Only these categories (comma separated)
 
-Timeline & History v4.0:
+Timeline & History v5.0:
       --show-timeline        Show audit trend (default: last 90 days)
       --timeline-days N      Days to include in the timeline
       --compare-audits       Compare last audit vs previous
       --export-history       Export full history to JSON
       --history-days N       Days to include in the export (default: 365)
 
-Security Advisor v4.0 (MITRE ATT&CK):
+Security Advisor v5.0 (MITRE ATT&CK):
       --security-advisor     Attack path analysis + advisor output
       --simulate-attack      Map findings to MITRE ATT&CK phases
       --generate-roadmap     Prioritized remediation roadmap (0-30/30-90/90+ days)
 
-Enterprise Report v4.0:
+Enterprise Report v5.0:
       --enterprise-report    Dual-mode report (Executive + Technical)
       --include-timeline     Add timeline section to the report
       --include-confidence   Add confidence badges to the report

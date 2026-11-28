@@ -2,7 +2,7 @@
 # Wyndis Core Module - Sistema base, helpers, utilidades, history/timeline
 
 # Variables globales del script
-$Script:WyndisVersion = '4.0.0'
+$Script:WyndisVersion = '5.0.0'
 $Script:WyndisStartTime = Get-Date
 $Script:Findings = [System.Collections.Generic.List[object]]::new()
 $Script:ReportLines = [System.Collections.Generic.List[string]]::new()
@@ -300,7 +300,7 @@ function Compare-WyndisAudits {
         $currCount = ($current.Findings | Where-Object { $_.Category -eq $c }).Count
         $diff = $currCount - $baseCount
         $arrow = if ($diff -gt 0) { "↑" } elseif ($diff -lt 0) { "↓" } else { "→" }
-        Write-Host "  $c: $baseCount → $currCount ($arrow $diff)"
+        Write-Host "  $($c): $baseCount → $currCount ($arrow $diff)"
     }
 }
 
