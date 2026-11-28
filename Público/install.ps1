@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # ==============================================================================
-# Wyndis v2.0 — Professional Windows Security Auditor
+# Wyndis v5.0 — Professional Windows Security Auditor
 # Installer with integrity verification, transparency, and audit logging
 # ==============================================================================
 # Usage:
@@ -32,7 +32,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$Version = '2.0.0'
+$Version = '5.0.0'
 $WyndisUrl = 'https://wyndis-download-ce9eb.web.app'
 $ExpectedZipHash = '9bde7b0bf5b512e312fd786928d8a8aa67098615193a6cbcfdc531ce8f79488a'
 $ExpectedPs1Hash = '51bf60eb06724bdfc9ce7b4015a8fe93ec71fdbe56ba5909e634245f815b8ca4'
@@ -45,7 +45,7 @@ function Write-Color {
 function Show-TransparencyBanner {
     Clear-Host
     Write-Color '╔══════════════════════════════════════════════════════════════╗' 'Cyan'
-    Write-Color '║                 Wyndis v2.0 — Security Installer            ║' 'Cyan'
+    Write-Color '║                 Wyndis v5.0 — Security Installer            ║' 'Cyan'
     Write-Color '║          MIT License | Open Source | No Telemetry           ║' 'Cyan'
     Write-Color '╚══════════════════════════════════════════════════════════════╝' 'Cyan'
     Write-Host ''
@@ -75,7 +75,7 @@ function Show-Preview {
     Write-Color '  Would install:' 'Green'
     Write-Color "    • Destination: $(if ($CustomPath) { $CustomPath } else { "$env:ProgramData\Wyndis" })" 'Gray'
     Write-Color '    • Files: wyndis.ps1, wyndis.bat, lib/*.ps1 (27 modules)' 'Gray'
-    Write-Color '    • Desktop shortcut: Wyndis v2.0.lnk' 'Gray'
+    Write-Color '    • Desktop shortcut: Wyndis v5.0.lnk' 'Gray'
     Write-Color '    • Install manifest: install.json' 'Gray'
     Write-Color '    • Install log: install.log' 'Gray'
     Write-Host ''
@@ -242,7 +242,7 @@ function Install-Wyndis {
     Write-Color "`n  [5/5] Creating desktop shortcut..." 'White'
     try {
         $desktopPath = [Environment]::GetFolderPath('Desktop')
-        $shortcutPath = Join-Path $desktopPath 'Wyndis v2.0.lnk'
+        $shortcutPath = Join-Path $desktopPath 'Wyndis v5.0.lnk'
         $shell = New-Object -ComObject WScript.Shell
         $shortcut = $shell.CreateShortcut($shortcutPath)
         $shortcut.TargetPath = Join-Path $installPath 'wyndis.bat'
@@ -320,7 +320,7 @@ function Uninstall-Wyndis {
     }
 
     $desktopPath = [Environment]::GetFolderPath('Desktop')
-    $shortcutPath = Join-Path $desktopPath 'Wyndis v2.0.lnk'
+    $shortcutPath = Join-Path $desktopPath 'Wyndis v5.0.lnk'
     if (Test-Path $shortcutPath) {
         try {
             Remove-Item -Path $shortcutPath -Force

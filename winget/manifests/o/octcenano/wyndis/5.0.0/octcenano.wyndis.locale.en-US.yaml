@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/microsoft/winget-cli/master/schemas/JSON/manifests/v1.6.0/manifest.locale.1.6.0.json
 PackageIdentifier: octcenano.wyndis
-PackageVersion: 2.0.0
+PackageVersion: 5.0.0
 PackageLocale: en-US
 Publisher: octcenano
 PublisherUrl: https://wyndis-download-ce9eb.web.app
@@ -22,15 +22,16 @@ Tags:
   - firewall
   - lynis
 ReleaseNotes: |
-  v2.0.0 — Professional release
-  - 27 audit modules, 320+ security checks
+  v5.0.0 — Enterprise / Purple Team release
+  - 37 audit modules, 345+ security checks (ADCS, Kerberos, LOLBins, Attack Path, Persistence)
   - PDF report with SVG charts
   - Professional web presence with offline support
   - SHA-256 integrity verification
   - Scoring system 0-100
-  - Interactive scoring simulator
+  - Security Advisor with MITRE ATT&CK simulation and remediation roadmap
+  - Reversible Hardening Engine with rollback and JSON audit log
   - Full MIT license
-ReleaseNotesUrl: https://github.com/octcenano/wyndis/releases/tag/v2.0.0
+ReleaseNotesUrl: https://github.com/octcenano/wyndis/releases/tag/v5.0.0
 PurchaseUrl: null
 InstallationNotes: Run wyndis.bat as Administrator to start the audit.
 Documentations:

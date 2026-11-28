@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Wyndis v2.0 — Auditor profesional de seguridad para Windows</title>
+  <title>Wyndis v5.0 — Auditor profesional de seguridad para Windows</title>
   <meta name="description" content="Wyndis es un auditor de seguridad gratuito para Windows con 300+ puntos de verificacion. Genera informes PDF profesionales. Codigo abierto MIT.">
   <meta name="keywords" content="seguridad, windows, auditoria, wyndis, lynis, antivirus, firewall, bitlocker">
   <meta name="author" content="Wyndis">
@@ -57,7 +57,7 @@
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-      <span class="badge badge-blue">v2.0.0</span>
+      <span class="badge badge-blue">v5.0.0</span>
       <span class="badge badge-green">MIT License</span>
       <span class="badge badge-outline">320+ checks</span>
       <span class="hash-verify-badge" id="downloadBadge">&#10003; Verified</span>
@@ -417,7 +417,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;">
         <div style="border:1px solid var(--border-subtle);border-radius:var(--radius-md);padding:1rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
-            <span style="font-weight:700;font-size:0.95rem;">v2.0</span>
+            <span style="font-weight:700;font-size:0.95rem;">v5.0</span>
             <span class="badge badge-green">Publicado</span>
           </div>
           <ul style="list-style:none;padding:0;margin:0;font-size:0.8rem;color:var(--text-secondary);">
@@ -522,7 +522,7 @@
 <footer>
   <div class="container">
     <div>
-      <div style="font-weight:600;margin-bottom:0.25rem;">Wyndis v2.0</div>
+      <div style="font-weight:600;margin-bottom:0.25rem;">Wyndis v5.0</div>
       <div style="font-size:0.75rem;color:var(--text-muted);">Codigo abierto bajo <a href="https://github.com/octcenano/wyndis/blob/main/LICENSE" target="_blank" rel="noopener">licencia MIT</a></div>
     </div>
     <div class="footer-links">
@@ -552,7 +552,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$Script:WyndisVersion = "2.0.0"
+$Script:WyndisVersion = "5.0.0"
 $Script:WyndisStartTime = Get-Date
 $Script:Findings = [System.Collections.Generic.List[object]]::new()
 $Script:ReportLines = [System.Collections.Generic.List[string]]::new()
@@ -614,9 +614,9 @@ function Start-Wyndis {
 Start-Wyndis`;
 
   const WYNDIS_BAT_CODE = `@echo off
-title Wyndis v2.0 - Auditor profesional
+title Wyndis v5.0 - Auditor profesional
 echo.
-echo  Wyndis v2.0 - Auditor de seguridad
+echo  Wyndis v5.0 - Auditor de seguridad
 echo  ==============================================
 echo  Licencia MIT | wyndis-download-ce9eb.web.app
 echo.

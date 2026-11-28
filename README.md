@@ -6,13 +6,13 @@
   <img src="https://img.shields.io/badge/Linux-mint%20%7C%20ubuntu%20%7C%20debian-10b981?style=flat-square&logo=linux" alt="Linux">
   <img src="https://img.shields.io/badge/checks-345%2B-f59e0b?style=flat-square" alt="Checks">
   <img src="https://img.shields.io/badge/licencia-MIT-10b981?style=flat-square" alt="MIT">
-  <img src="https://img.shields.io/badge/v4.0-enterprise%20%7C%20purple%20team-8b5cf6?style=flat-square" alt="v4.0">
+  <img src="https://img.shields.io/badge/v5.0-enterprise%20%7C%20purple%20team-8b5cf6?style=flat-square" alt="v5.0">
 </p>
 
 <br>
 
 <div align="center">
-  <h1>🛡️ Wyndis v4.0</h1>
+  <h1>🛡️ Wyndis v5.0</h1>
   <p><strong>Security Advisor para Windows y Linux — Purple Team / Enterprise Ready</strong><br>
   345+ checks · Simulación de ataque real (MITRE ATT&CK) · Hardening reversible · Timeline & Historial<br>
   Dual-mode PDF (Ejecutivo + Técnico) · Confidence scoring · Export JSON · 100% Open Source MIT</p>
@@ -28,11 +28,11 @@
 
 ---
 
-## 🎯 ¿Por qué Wyndis v4.0?
+## 🎯 ¿Por qué Wyndis v5.0?
 
 Diseñado para **equipos de seguridad internos, pentesters, sysadmins y CISOs** que necesitan:
 
-| Necesidad real | Cómo lo resuelve Wyndis v4.0 |
+| Necesidad real | Cómo lo resuelve Wyndis v5.0 |
 |---|---|
 | **"¿Por dónde entraría un atacante HOY en mi red?"** | Simulación de ataque real mapeada a MITRE ATT&CK (Initial Access → Persistence → PrivEsc → Lateral Movement → Credential Access → Exfiltration) |
 | **"¿Este LOLBin lo están usando contra mí?"** | Detección de 40+ LOLBins en PATH, Scheduled Tasks, Services, WMI Consumers + firmas verificadas |
@@ -49,7 +49,7 @@ Diseñado para **equipos de seguridad internos, pentesters, sysadmins y CISOs** 
 
 ## 📊 Comparativa honesta
 
-| Característica | Wyndis v4.0 | Lynis | MBSA | MS Security Compliance Toolkit | BloodHound |
+| Característica | Wyndis v5.0 | Lynis | MBSA | MS Security Compliance Toolkit | BloodHound |
 |---|---|---|---|---|---|
 | **Precio** | Gratis | Gratis | Gratis | Gratis | Gratis |
 | **Licencia** | MIT | GPLv3 | MS-EULA | MS-EULA | GPLv3 |
@@ -90,7 +90,7 @@ irm https://wyndis-download-ce9eb.web.app/install.ps1 -OutFile install.ps1; ./in
 # 3. Ejecuta como Admin: powershell -ExecutionPolicy RemoteSigned -File .\wyndis.ps1
 ```
 
-### Linux (Bash nativo - v4.0)
+### Linux (Bash nativo - v5.0)
 
 ```bash
 # Descargar
@@ -109,10 +109,10 @@ sudo ./wyndis.sh --security-advisor --simulate-attack --generate-roadmap      # 
 sudo ./wyndis.sh --show-timeline --compare-audits   # Timeline & comparación
 ```
 
-### Chocolatey / Winget (Próximamente v4.0)
+### Chocolatey / Winget (Próximamente v5.0)
 
 ```powershell
-choco install wyndis --version 4.0.0
+choco install wyndis --version 5.0.0
 winget install octcenano.wyndis
 ```
 
@@ -127,7 +127,7 @@ winget install octcenano.wyndis
 # Auditoría rápida (sin contenedores, apps, system life)
 .\wyndis.ps1 -Quick
 
-# Informe Enterprise v4.0 (Dual-Mode PDF + Timeline + Confidence + JSON)
+# Informe Enterprise v5.0 (Dual-Mode PDF + Timeline + Confidence + JSON)
 .\wyndis.ps1 -EnterpriseReport -IncludeTimeline -IncludeConfidence -ExportJson
 
 # Solo modo ejecutivo (para dirección/CISO)
@@ -139,7 +139,7 @@ winget install octcenano.wyndis
 # Security Advisor: Simulación de ataque + Roadmap
 .\wyndis.ps1 -SecurityAdvisor -SimulateAttack -GenerateRoadmap
 
-# Hardening Engine v4.0
+# Hardening Engine v5.0
 .\wyndis.ps1 -Hardening -HardeningDryRun                    # Simular (seguro)
 .\wyndis.ps1 -Hardening -HardeningAuto                      # Aplicar con confirmación
 .\wyndis.ps1 -Hardening -HardeningAuto -HardeningCategory "Defender,Firewall,UAC"  # Solo categorías
@@ -156,7 +156,7 @@ winget install octcenano.wyndis
 
 ---
 
-## 📋 Módulos v4.0 (345+ checks)
+## 📋 Módulos v5.0 (345+ checks)
 
 ### Core (Siempre)
 | Módulo | Checks | Qué audita |
@@ -185,7 +185,7 @@ winget install octcenano.wyndis
 | **AuditPolicy** | 10 | Subcategorías críticas (Logon, Logoff, Account Lockout, File System, Registry, Process Creation, Credential Validation, Kerberos, User/Computer/Security Group Mgmt, Other) |
 | **Container** | 8 | Docker daemon.json (userns-remap, no-new-privs, live-restore, log rotation), contenedores running/root, WSL1/2, Hyper-V VMs, VBS, kubectl |
 
-### Purple Team / Enterprise (Exclusivos v4.0)
+### Purple Team / Enterprise (Exclusivos v5.0)
 | Módulo | Checks | Qué detecta (único en Wyndis) |
 |---|---|---|
 | **AttackPath** | 8 | AdminSDHolder, GPO delegation, Shadow Admins, Trusts, Unconstrained/RBCD/DCSync, LAPS, Certifried |
@@ -204,7 +204,7 @@ winget install octcenano.wyndis
 
 ---
 
-## 🎯 Security Advisor v4.0 — Simulación de Ataque Real
+## 🎯 Security Advisor v5.0 — Simulación de Ataque Real
 
 ```powershell
 .\wyndis.ps1 -SecurityAdvisor -SimulateAttack -GenerateRoadmap
@@ -232,7 +232,7 @@ winget install octcenano.wyndis
 
 ---
 
-## 🛡️ Hardening Engine v4.0 — Seguro, Reversible, Transparente
+## 🛡️ Hardening Engine v5.0 — Seguro, Reversible, Transparente
 
 ```powershell
 # Simular (DRY-RUN) - zero risk
@@ -268,7 +268,7 @@ winget install octcenano.wyndis
 
 ---
 
-## 📄 Informe Enterprise v4.0 — Dual Mode
+## 📄 Informe Enterprise v5.0 — Dual Mode
 
 ```powershell
 # Completo (Ejecutivo + Técnico + Timeline + Confidence + JSON)
@@ -306,7 +306,7 @@ winget install octcenano.wyndis
 ### Export JSON (SIEM/SOAR)
 ```json
 {
-  "version": "4.0.0",
+  "version": "5.0.0",
   "timestamp": "2026-07-11T14:30:00Z",
   "host": "DESKTOP-ABC123",
   "score": {"score": 78, "total": 12, "critical": 3, "warning": 9},
@@ -348,7 +348,7 @@ winget install octcenano.wyndis
 
 | Versión | Enfoque | Estado |
 |---|---|---|
-| **v4.0** | Attack Simulation, AD CS ESC1-13, LOLBins, Kerberos Deep, Persistence, Hardening Reversible, Dual-Mode Report, Timeline, Confidence, JSON Export | ✅ **Esta release** |
+| **v5.0** | Attack Simulation, AD CS ESC1-13, LOLBins, Kerberos Deep, Persistence, Hardening Reversible, Dual-Mode Report, Timeline, Confidence, JSON Export | ✅ **Esta release** |
 | **v4.1** | BloodHound ingestor nativo, Azure AD / Entra ID checks, Intune/MDM drift detection, Conditional Access gaps, JEA roles | 🔜 En desarrollo |
 | **v4.2** | GUI nativa (WinForms), Programación de auditorías, Alerting (webhook/email/Teams), Multi-host orchestration | 📋 Planificado |
 | **v4.3** | Plugin system (checks custom PowerShell), Community rule pack, MITRE ATT&CK Navigator export | 📋 Planificado |
@@ -398,6 +398,17 @@ Permission is hereby granted, free of charge, to any person obtaining a copy...
 - **Respuesta esperada** — 48h ack, 7 días parche según severidad
 
 ---
+
+## 📜 Changelog
+
+### v5.0.0
+- **CI multiplataforma**: job de Linux (bash -n, ShellCheck, smoke tests de auditoría con validación de JSON/HTML) y job de Windows (parseo de todos los `.ps1`, PSScriptAnalyzer, dot-source de módulos, smoke de auditoría y hardening dry-run)
+- **Estabilidad**: arreglado crash con `set -euo pipefail` cuando `sshd_config` no define una opción (Ubuntu 24+), arrays asociativos, alias de color, JSON/HTML de reportes válidos, compatibilidad con bash 5.2
+- **8 módulos nuevos en ambas plataformas**: Attack Path, AD CS (ESC1/ESC2/ESC8), LOLBins, Kerberos, Persistence, Hardening Engine (reversible, con rollback), Security Advisor (MITRE ATT&CK + roadmap) y Enterprise Report (dual-mode)
+- **Nuevo**: flag `--version` en Linux; paquetes Chocolatey y Winget actualizados a 5.0.0
+
+### v2.0.0
+- Release profesional inicial: 27 módulos, informe PDF con gráficos, web con soporte offline
 
 ## 🙏 Agradecimientos
 
