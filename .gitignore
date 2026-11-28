@@ -17,7 +17,6 @@ wyndis/Informes/
 *.sublime-*
 
 # Wyndis runtime
-wyndis/lib/
 wyndis/Informes/
 
 # Temp

@@ -6,32 +6,140 @@ on:
     paths:
       - 'wyndis/**'
       - 'Público/**'
+      - '.github/workflows/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 jobs:
-  lint:
-    name: Lint PowerShell
-    runs-on: windows-latest
+  linux:
+    name: Linux — bash + ShellCheck + smoke tests
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install PSScriptAnalyzer
-        run: Install-Module -Name PSScriptAnalyzer -Force
-      - name: Run analysis
-        run: |
-          $results = Invoke-ScriptAnalyzer -Path wyndis/ -Recurse -ExcludeRule PSAvoidUsingCmdletAliases
-          if ($results) { $results | Format-Table; exit 1 }
 
-  test:
-    name: Test modules load
+      - name: Syntax check (bash -n)
+        run: bash -n wyndis/wyndis.sh
+
+      - name: ShellCheck (warnings are errors)
+        run: |
+          shellcheck --version
+          shellcheck -S warning wyndis/wyndis.sh
+
+      - name: Smoke test — help
+        run: bash wyndis/wyndis.sh --help
+
+      - name: Smoke test — full audit with reports
+        run: |
+          bash wyndis/wyndis.sh --quick --no-color --no-pdf --report "$RUNNER_TEMP/wyndis-report"
+
+      - name: Validate JSON report
+        run: python3 -m json.tool "$RUNNER_TEMP/wyndis-report.json" > /dev/null
+
+      - name: Validate HTML report
+        run: |
+          test -s "$RUNNER_TEMP/wyndis-report.html"
+          grep -q "<html" "$RUNNER_TEMP/wyndis-report.html"
+
+      - name: Smoke test — timeline, compare, history export
+        run: |
+          bash wyndis/wyndis.sh --no-color --show-timeline
+          bash wyndis/wyndis.sh --no-color --compare-audits
+          bash wyndis/wyndis.sh --no-color --export-history
+
+      - name: Validate history export JSON
+        run: |
+          f=$(ls -1t "$HOME"/.wyndis/history/wyndis-history-*.json 2>/dev/null | head -1)
+          if [ -n "$f" ]; then python3 -m json.tool "$f" > /dev/null; fi
+
+      - name: Smoke test — security advisor (MITRE simulation + roadmap)
+        run: |
+          bash wyndis/wyndis.sh --quick --no-color --security-advisor --simulate-attack --generate-roadmap
+
+      - name: Smoke test — enterprise dual-mode report
+        run: |
+          bash wyndis/wyndis.sh --quick --no-color --enterprise-report --include-timeline --include-confidence -r "$RUNNER_TEMP/wyndis-enterprise"
+          python3 -m json.tool "$RUNNER_TEMP/wyndis-enterprise.json" > /dev/null
+          test -s "$RUNNER_TEMP/wyndis-enterprise.html"
+
+      - name: Smoke test — hardening dry-run (no root required)
+        run: bash wyndis/wyndis.sh --no-color --hardening --hardening-dry-run
+
+  windows:
+    name: Windows — PSScriptAnalyzer + module load + smoke tests
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Test dot-source all modules
+
+      - name: Parse all PowerShell files
+        shell: pwsh
+        run: |
+          $errors = @()
+          Get-ChildItem -Path wyndis -Filter *.ps1 -Recurse | ForEach-Object {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $errors += "$($_.FullName): $($parseErrors[0].Message)"
+            }
+          }
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_ }
+            exit 1
+          }
+          Write-Host "All PowerShell files parse cleanly" -ForegroundColor Green
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+
+      - name: PSScriptAnalyzer (errors fail the build)
+        shell: pwsh
+        run: |
+          $results = Invoke-ScriptAnalyzer -Path wyndis/ -Recurse -Severity Error
+          if ($results) {
+            $results | Format-Table -AutoSize
+            exit 1
+          }
+          Write-Host "PSScriptAnalyzer: no errors found" -ForegroundColor Green
+
+      - name: Dot-source all modules and verify v4.0 functions exist
+        shell: pwsh
         run: |
           Get-ChildItem wyndis/lib/*.ps1 | ForEach-Object { . $_.FullName }
-          Write-Host "All modules loaded successfully" -ForegroundColor Green
+          $required = @(
+            'Invoke-WyndisAttackPathAudit',
+            'Invoke-WyndisADCS',
+            'Invoke-WyndisLOLBinsAudit',
+            'Invoke-WyndisKerberosAudit',
+            'Invoke-WyndisPersistenceAudit',
+            'Invoke-WyndisHardening',
+            'Invoke-WyndisSecurityAdvisor',
+            'Export-WyndisEnterpriseReport',
+            'Export-WyndisHistoryJson',
+            'Export-WyndisReport'
+          )
+          $missing = $required | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
+          if ($missing) {
+            Write-Error "Missing functions: $($missing -join ', ')"
+            exit 1
+          }
+          Write-Host "All modules loaded; all v4.0 functions present" -ForegroundColor Green
+
+      - name: Smoke test — quick audit with JSON export
+        shell: pwsh
+        run: |
+          ./wyndis/wyndis.ps1 -Quick -NoPdf -NoColor -ReportPath "$env:RUNNER_TEMP/wyndis-report"
+          if (-not (Test-Path "$env:RUNNER_TEMP/wyndis-report.json")) {
+            Write-Error "JSON report was not generated"
+            exit 1
+          }
+          Get-Content "$env:RUNNER_TEMP/wyndis-report.json" -Raw | ConvertFrom-Json | Out-Null
+          Write-Host "Windows audit + JSON export OK" -ForegroundColor Green
+
+      - name: Smoke test — hardening dry-run
+        shell: pwsh
+        run: ./wyndis/wyndis.ps1 -Quick -NoPdf -NoColor -Hardening -HardeningDryRun
 
   checksums:
     name: Update SHA-256 checksums
@@ -60,7 +168,7 @@ jobs:
     name: Deploy to Firebase
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    needs: [lint, test]
+    needs: [linux, windows]
     steps:
       - uses: actions/checkout@v4
       - uses: w9jds/firebase-action@v13

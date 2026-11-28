@@ -21,7 +21,7 @@ function Write-WyndisOk {
 
 function Write-WyndisWarning {
     param([string]$Message, [string]$Id = '')
-    Add-WyndisFinding -Severity 'warning' -Message $Message -Id $Id
+    Add-WyndisFinding -Severity 'Warning' -Name $Message -Id $Id
     if ($NoColor) {
         Write-WyndisRaw "  [ WARN ] $Message"
     } else {
@@ -34,7 +34,7 @@ function Write-WyndisWarning {
 
 function Write-WyndisCritical {
     param([string]$Message, [string]$Id = '')
-    Add-WyndisFinding -Severity 'critical' -Message $Message -Id $Id
+    Add-WyndisFinding -Severity 'Critical' -Name $Message -Id $Id
     if ($NoColor) {
         Write-WyndisRaw "  [ CRIT ] $Message"
     } else {
@@ -121,10 +121,10 @@ function Show-WyndisScore {
     Write-Host ''
 
     if ($Score.Critical -gt 0) {
-        Write-WyndisCritical "Se encontraron $($Score.Critical) problema(s) critico(s)."
+        Write-WyndisCrit "Se encontraron $($Score.Critical) problema(s) critico(s)."
     }
     if ($Score.Warning -gt 0) {
-        Write-WyndisWarning "Se encontraron $($Score.Warning) advertencia(s)."
+        Write-WyndisWarn "Se encontraron $($Score.Warning) advertencia(s)."
     }
     if ($Score.Grade -ge 90) {
         Write-WyndisOk '!Excelente! No se detectaron vulnerabilidades significativas.'
@@ -166,7 +166,7 @@ function Export-WyndisPdfReport {
     foreach ($f in $criticalList) {
         $c++
         $icon = '&#x2716;'
-        $criticalRows += "<tr><td>$c</td><td>$($f.Category)</td><td>$($f.Message)</td><td style='color:#ef4444'><b>$icon Critico</b></td></tr>"
+        $criticalRows += "<tr><td>$c</td><td>$($f.Category)</td><td>$($f.Name)</td><td style='color:#ef4444'><b>$icon Critico</b></td></tr>"
     }
     if (-not $criticalRows) { $criticalRows = '<tr><td colspan="4" style="color:#10b981">No se detectaron hallazgos criticos.</td></tr>' }
 
@@ -175,7 +175,7 @@ function Export-WyndisPdfReport {
     foreach ($f in $warningList) {
         $w++
         $icon = '&#x26A0;'
-        $warningRows += "<tr><td>$w</td><td>$($f.Category)</td><td>$($f.Message)</td><td style='color:#f59e0b'><b>$icon Advertencia</b></td></tr>"
+        $warningRows += "<tr><td>$w</td><td>$($f.Category)</td><td>$($f.Name)</td><td style='color:#f59e0b'><b>$icon Advertencia</b></td></tr>"
     }
     if (-not $warningRows) { $warningRows = '<tr><td colspan="4" style="color:#10b981">No se detectaron advertencias.</td></tr>' }
 
@@ -246,9 +246,9 @@ function Export-WyndisPdfReport {
 <div class='section'>
   <h2><span style='color:#3b82f6'>&#x2139;</span> Resumen de la Auditoria</h2>
   <table>
-    <tr><td style='width:200px'>Sistema Operativo</td><td>$($os.Caption) ($($os.Version))</td></tr>
-    <tr><td>Arquitectura</td><td>$($os.OSArchitecture)</td></tr>
-    <tr><td>Ultimo arranque</td><td>$($os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm'))</td></tr>
+    <tr><td style='width:200px'>Sistema Operativo</td><td>$($osInfo.Caption) ($($osInfo.Version))</td></tr>
+    <tr><td>Arquitectura</td><td>$($osInfo.OSArchitecture)</td></tr>
+    <tr><td>Ultimo arranque</td><td>$($osInfo.LastBootUpTime.ToString('yyyy-MM-dd HH:mm'))</td></tr>
     <tr><td>Modulos ejecutados</td><td>$($Script:ModulesExecuted)</td></tr>
     <tr><td>Duracion</td><td>$($Script:AuditDuration) segundos</td></tr>
   </table>

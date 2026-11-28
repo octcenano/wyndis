@@ -116,8 +116,8 @@ function Invoke-WyndisSystemInfo {
 function Add-WyndisFinding {
     param(
         [Parameter(Mandatory)][string]$Id,
-        [Parameter(Mandatory)][string]$Category,
-        [Parameter(Mandatory)][string]$Name,
+        [string]$Category = 'General',
+        [Parameter(Mandatory)][Alias('Message')][string]$Name,
         [Parameter(Mandatory)][ValidateSet('Critical','Warning')][string]$Severity,
         [string]$Details = '',
         [string]$Remediation = '',
@@ -160,13 +160,13 @@ function Add-WyndisFinding {
     if ($CVE) { Write-Host "       $($Script:Colors.Red)CVE: $CVE$($Script:Colors.Reset)" }
 }
 
-function Write-WyndisSection { param([string]$Title) { Write-Host ""; Write-Host "$($Script:Colors.Cyan)$($Script:Colors.Bold)== $Title ==$($Script:Colors.Reset)" } }
-function Write-WyndisOk    { param([string]$Msg) { Write-Host "  $($Script:Colors.Green)[ OK ]$($Script:Colors.Reset) $Msg" } }
-function Write-WyndisWarn  { param([string]$Msg) { Write-Host "  $($Script:Colors.Yellow)[WARN]$($Script:Colors.Reset) $Msg" } }
-function Write-WyndisCrit  { param([string]$Msg) { Write-Host "  $($Script:Colors.Red)[CRIT]$($Script:Colors.Reset) $Msg" } }
-function Write-WyndisInfo  { param([string]$Msg) { Write-Host "  $($Script:Colors.Blue)[INFO]$($Script:Colors.Reset) $Msg" } }
-function Write-WyndisError { param([string]$Msg) { Write-Host "  $($Script:Colors.Red)[ERR ]$($Script:Colors.Reset) $Msg" } }
-function Write-WyndisSuggest { param([string]$Msg) { Write-Host "  $($Script:Colors.Magenta)[SUGG]$($Script:Colors.Reset) $Msg" } }
+function Write-WyndisSection { param([string]$Title) Write-Host ""; Write-Host "$($Script:Colors.Cyan)$($Script:Colors.Bold)== $Title ==$($Script:Colors.Reset)" }
+function Write-WyndisOk    { param([string]$Msg) Write-Host "  $($Script:Colors.Green)[ OK ]$($Script:Colors.Reset) $Msg" }
+function Write-WyndisWarn  { param([string]$Msg) Write-Host "  $($Script:Colors.Yellow)[WARN]$($Script:Colors.Reset) $Msg" }
+function Write-WyndisCrit  { param([string]$Msg) Write-Host "  $($Script:Colors.Red)[CRIT]$($Script:Colors.Reset) $Msg" }
+function Write-WyndisInfo  { param([string]$Msg) Write-Host "  $($Script:Colors.Blue)[INFO]$($Script:Colors.Reset) $Msg" }
+function Write-WyndisError { param([string]$Msg) Write-Host "  $($Script:Colors.Red)[ERR ]$($Script:Colors.Reset) $Msg" }
+function Write-WyndisSuggest { param([string]$Msg) Write-Host "  $($Script:Colors.Magenta)[SUGG]$($Script:Colors.Reset) $Msg" }
 
 # ===== HISTORY / TIMELINE FUNCTIONS =====
 
@@ -232,7 +232,7 @@ function Load-WyndisHistory {
             $history += [PSCustomObject]@{
                 File         = $f.Name
                 Date         = $data.Timestamp
-                Score        = $data.Score.Score
+                Score        = $data.Score.Grade
                 Total        = $data.Score.Total
                 Critical     = $data.Score.Critical
                 Warning      = $data.Score.Warning
@@ -343,5 +343,3 @@ function Show-WyndisTimeline {
     }
 }
 
-Export-ModuleMember -Function *
-Export-ModuleMember -Variable Colors, WyndisVersion, WyndisStartTime, Findings, ReportLines, ModulesExecuted, AuditDuration, SystemInfo, NoColor, HistoryPath, MaxHistoryEntries, ConfidenceThreshold

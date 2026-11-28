@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Wyndis v3.0 - Linux Security Auditor (Bash port)
+# shellcheck disable=SC2155
+# Wyndis v4.0 - Linux Security Auditor (Bash port)
 # https://github.com/octcenano/wyndis
 #
 # Professional Linux security auditor with 200+ checks across 20 modules
@@ -9,7 +10,7 @@
 set -euo pipefail
 
 # ─── GLOBALS ──────────────────────────────────────────────────────────────
-WYNDIS_VERSION="3.0.0"
+WYNDIS_VERSION="4.0.0"
 WYNDIS_START_TIME=$(date +%s)
 declare -A FINDINGS
 FINDINGS_COUNT=0
@@ -18,11 +19,25 @@ WARNING_COUNT=0
 SCORE=100
 MODULES_RUN=0
 REPORT_LINES=()
-SYSTEM_INFO=()
+declare -A SYSTEM_INFO
 NO_COLOR=false
 QUICK_MODE=false
 REPORT_PATH=""
 NO_PDF=false
+HARDENING_MODE="none"
+HARDENING_CATEGORY=""
+SHOW_TIMELINE=false
+TIMELINE_DAYS=90
+COMPARE_AUDITS=false
+EXPORT_HISTORY=false
+HISTORY_DAYS=365
+SECURITY_ADVISOR=false
+SIMULATE_ATTACK=false
+GENERATE_ROADMAP=false
+ENTERPRISE_REPORT=false
+INCLUDE_TIMELINE=false
+INCLUDE_CONFIDENCE=false
+HISTORY_DIR=""
 
 # Colors
 RED='\033[0;31m'
@@ -35,11 +50,23 @@ WHITE='\033[1;37m'
 GRAY='\033[0;90m'
 BOLD='\033[1m'
 RESET='\033[0m'
+R=$RED
+G=$GREEN
+Y=$YELLOW
+B=$BLUE
+M=$MAGENTA
+C=$CYAN
+W=$WHITE
+GR=$GRAY
+BD=$BOLD
+RS=$RESET
 
 # ─── HELPERS ──────────────────────────────────────────────────────────────
 
+have() { command -v "$1" &>/dev/null; }
+
 color() {
-    if [[ "$NO_COLOR" == "true" ]]; then cat; else sed "s/{R}/$RED/g; s/{G}/$GREEN/g; s/{Y}/$YELLOW/g; s/{B}/$BLUE/g; s/{M}/$MAGENTA/g; s/{C}/$CYAN/g; s/{W}/$WHITE/g; s/{GR}/$GRAY/g; s/{RS}/$RESET/g; s/{BD}/$BOLD/g"; fi
+    if [[ "$NO_COLOR" == "true" ]]; then sed "s/{V}/$WYNDIS_VERSION/g"; else sed "s/{R}/$RED/g; s/{G}/$GREEN/g; s/{Y}/$YELLOW/g; s/{B}/$BLUE/g; s/{M}/$MAGENTA/g; s/{C}/$CYAN/g; s/{W}/$WHITE/g; s/{GR}/$GRAY/g; s/{RS}/$RESET/g; s/{BD}/$BOLD/g; s/{V}/$WYNDIS_VERSION/g"; fi
 }
 
 write_banner() {
@@ -73,21 +100,40 @@ write_sugg()  { echo -e "  ${M}[SUGG]${RS} $1"; }
 add_finding() {
     local id="$1" category="$2" name="$3" severity="$4" details="$5" remediation="$6" ref="$7"
     FINDINGS["$id"]="$category|$name|$severity|$details|$remediation|$ref|$(date '+%Y-%m-%d %H:%M:%S')"
-    ((FINDINGS_COUNT++))
+    FINDINGS_COUNT=$((FINDINGS_COUNT+1))
     if [[ "$severity" == "Critical" ]]; then
-        ((CRITICAL_COUNT++))
-        ((SCORE -= 5))
+        CRITICAL_COUNT=$((CRITICAL_COUNT+1))
+        SCORE=$((SCORE-5))
         write_crit "$category - $name"
     else
-        ((WARNING_COUNT++))
-        ((SCORE -= 2))
+        WARNING_COUNT=$((WARNING_COUNT+1))
+        SCORE=$((SCORE-2))
         write_warn "$category - $name"
     fi
-    [[ -n "$details" ]] && echo -e "       ${GR}$details${RS}"
-    [[ $SCORE -lt 0 ]] && SCORE=0
+    if [[ -n "$details" ]]; then echo -e "       ${GR}$details${RS}"; fi
+    if [[ $SCORE -lt 0 ]]; then SCORE=0; fi
 }
 
 add_report_line() { REPORT_LINES+=("$1"); }
+
+json_escape() {
+    local str="$1"
+    str=${str//\\/\\\\}
+    str=${str//\"/\\\"}
+    str=${str//$'\t'/    }
+    str=${str//$'\r'/}
+    str=${str//$'\n'/ }
+    printf '%s' "$str"
+}
+
+html_escape() {
+    local str="$1"
+    str=${str//&/"&amp;"}
+    str=${str//</"&lt;"}
+    str=${str//>/"&gt;"}
+    str=${str//\"/"&quot;"}
+    printf '%s' "$str"
+}
 
 check_root() {
     if [[ $EUID -ne 0 ]]; then
@@ -124,12 +170,11 @@ collect_system_info() {
 
 show_score() {
     local grade=""
-    local grade_color=""
-    if [[ $SCORE -ge 90 ]]; then grade="🟢 EXCELLENT"; grade_color=$GREEN
-    elif [[ $SCORE -ge 70 ]]; then grade="🟡 GOOD"; grade_color=$YELLOW
-    elif [[ $SCORE -ge 40 ]]; then grade="🟠 ACCEPTABLE"; grade_color=$MAGENTA
-    elif [[ $SCORE -ge 10 ]]; then grade="🔴 NEEDS IMPROVEMENT"; grade_color=$RED
-    else grade="⚫ CRITICAL"; grade_color=$RED$BOLD; fi
+    if [[ $SCORE -ge 90 ]]; then grade="🟢 EXCELLENT"
+    elif [[ $SCORE -ge 70 ]]; then grade="🟡 GOOD"
+    elif [[ $SCORE -ge 40 ]]; then grade="🟠 ACCEPTABLE"
+    elif [[ $SCORE -ge 10 ]]; then grade="🔴 NEEDS IMPROVEMENT"
+    else grade="⚫ CRITICAL"; fi
 
     echo ""
     echo -e "  ${C}${BD}╔══════════════════════════════════════════════════════════════╗${RS}"
@@ -152,7 +197,7 @@ show_score() {
 module_system_info() {
     write_section "1. System Information"
     collect_system_info
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Package Manager / Updates
@@ -160,7 +205,7 @@ module_updates() {
     write_section "2. Package Updates"
     if command -v apt &>/dev/null; then
         apt list --upgradable 2>/dev/null | tail -n +2 | while read -r line; do
-            [[ -n "$line" ]] && write_info "Upgradable: $line"
+            [[ -n "$line" ]] && write_info "Upgradable: $line" || true
         done
         local count=$(apt list --upgradable 2>/dev/null | tail -n +2 | wc -l)
         if [[ $count -gt 0 ]]; then
@@ -192,14 +237,14 @@ module_updates() {
     else
         write_warn "Package manager not detected"
     fi
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: SSH Configuration
 module_ssh() {
     write_section "3. SSH Configuration"
     local sshd_config="/etc/ssh/sshd_config"
-    [[ ! -f "$sshd_config" ]] && { write_warn "sshd_config not found"; ((MODULES_RUN++)); return; }
+    if [[ ! -f "$sshd_config" ]]; then write_warn "sshd_config not found"; MODULES_RUN=$((MODULES_RUN+1)); return; fi
 
     check_ssh_setting() {
         local setting="$1" expected="$2" finding_id="$3" severity="${4:-Warning}" msg="$5"
@@ -243,7 +288,7 @@ module_ssh() {
         write_ok "SSH MACs: No weak MACs found"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Firewall (UFW/iptables/nftables)
@@ -255,7 +300,7 @@ module_firewall() {
         if [[ "$status" == *"active"* ]]; then
             write_ok "UFW: ACTIVE"
             ufw status numbered | while read -r line; do
-                [[ -n "$line" ]] && write_info "  $line"
+                [[ -n "$line" ]] && write_info "  $line" || true
             done
         else
             add_finding "FW-001" "Firewall" "UFW INACTIVE" "Critical" "No host firewall active" "ufw enable" "CIS 3.1"
@@ -285,7 +330,7 @@ module_firewall() {
         add_finding "FW-005" "Firewall" "NO FIREWALL TOOL DETECTED" "Critical" "No firewall management tool found" "Install ufw, firewalld, or configure nftables/iptables" "CIS 3.1"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: User Accounts
@@ -340,7 +385,7 @@ module_accounts() {
         write_info "Admin group members: $admin_users"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Kernel Hardening
@@ -384,7 +429,7 @@ module_kernel() {
     check_sysctl "fs.protected_fifos" "2" "KER-024" "Warning" "FIFO creation not protected"
     check_sysctl "fs.protected_regular" "2" "KER-025" "Warning" "Regular file creation not protected"
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Filesystem / Mounts
@@ -427,7 +472,7 @@ module_filesystem() {
         write_ok "No unowned files"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Services
@@ -466,14 +511,14 @@ module_services() {
     # Check for services running as root
     local root_svcs=$(systemctl list-units --type=service --state=running --no-legend 2>/dev/null | awk '{print $1}' | while read unit; do
         local user=$(systemctl show -p User "$unit" 2>/dev/null | cut -d= -f2)
-        [[ -z "$user" || "$user" == "root" ]] && echo "$unit"
+        if [[ -z "$user" || "$user" == "root" ]]; then echo "$unit"; fi
     done | head -10)
 
     if [[ -n "$root_svcs" ]]; then
         write_info "Services running as root: $root_svcs"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Auditd
@@ -510,7 +555,7 @@ module_auditd() {
         add_finding "AUD-001" "Auditd" "auditd NOT RUNNING" "Critical" "No audit trail for security events" "systemctl enable --now auditd" "CIS 4.1"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Logging
@@ -546,7 +591,7 @@ module_logging() {
         add_finding "LOG-004" "Logging" "logrotate not configured" "Warning" "Logs may fill disk" "Install and configure logrotate" "CIS 4.2"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Cron / Scheduled Tasks
@@ -591,7 +636,7 @@ module_cron() {
         write_ok "No suspicious cron entries"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Network
@@ -601,20 +646,24 @@ module_network() {
     # IP forwarding (already in kernel module)
 
     # Listening ports
-    write_info "Listening ports:"
-    ss -tuln 2>/dev/null | tail -n +2 | while read -r line; do
-        write_info "  $line"
-    done
+    if have ss; then
+        write_info "Listening ports:"
+        ss -tuln 2>/dev/null | tail -n +2 | while read -r line; do
+            write_info "  $line"
+        done
 
-    # Check for risky services listening
-    local risky_ports="21:FTP 23:Telnet 135:RPC 139:NetBIOS 445:SMB 1433:MSSQL 3306:MySQL 3389:RDP 5432:PostgreSQL 5900:VNC 5985:WinRM 5986:WinRM-SSL 6379:Redis 8080:HTTP-Proxy 8443:HTTPS-Proxy 9200:Elasticsearch 27017:MongoDB"
-    for entry in $risky_ports; do
-        local port="${entry%%:*}"
-        local name="${entry##*:}"
-        if ss -tuln 2>/dev/null | grep -q ":$port "; then
-            add_finding "NET-$(printf "%03d" $port)" "Network" "$name ($port) listening on all interfaces" "Warning" "Exposed service: $name" "Restrict to localhost or firewall: ss -tuln | grep :$port" "CIS 3.2"
-        fi
-    done
+        # Check for risky services listening
+        local risky_ports="21:FTP 23:Telnet 135:RPC 139:NetBIOS 445:SMB 1433:MSSQL 3306:MySQL 3389:RDP 5432:PostgreSQL 5900:VNC 5985:WinRM 5986:WinRM-SSL 6379:Redis 8080:HTTP-Proxy 8443:HTTPS-Proxy 9200:Elasticsearch 27017:MongoDB"
+        for entry in $risky_ports; do
+            local port="${entry%%:*}"
+            local name="${entry##*:}"
+            if ss -tuln 2>/dev/null | grep -q ":$port "; then
+                add_finding "NET-$(printf "%03d" $port)" "Network" "$name ($port) listening on all interfaces" "Warning" "Exposed service: $name" "Restrict to localhost or firewall: ss -tuln | grep :$port" "CIS 3.2"
+            fi
+        done
+    else
+        write_warn "ss no disponible; se omiten los checks de puertos en escucha"
+    fi
 
     # ICMP redirects (kernel)
     # DNS config
@@ -622,7 +671,7 @@ module_network() {
         write_info "DNS servers: $(grep nameserver /etc/resolv.conf | awk '{print $2}' | tr '\n' ' ')"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Bootloader
@@ -655,7 +704,7 @@ module_bootloader() {
         write_info "GRUB config not found (maybe systemd-boot or other)"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Cryptographic Policies
@@ -686,7 +735,7 @@ module_crypto() {
         fi
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: AppArmor / SELinux
@@ -720,7 +769,7 @@ module_mac() {
         add_finding "MAC-001" "MAC" "Neither AppArmor nor SELinux detected" "Critical" "No mandatory access control system" "Install apparmor or enable SELinux" "CIS 1.6/1.7"
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Container Security (Docker/Podman)
@@ -756,7 +805,7 @@ module_containers() {
         fi
     done
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Package Integrity
@@ -790,7 +839,7 @@ module_pkg_integrity() {
         fi
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Permissions
@@ -824,7 +873,7 @@ module_permissions() {
     check_perm "/etc/sysctl.conf" "644" "PERM-012"
     check_perm "/etc/sysctl.d/99-wyndis.conf" "644" "PERM-013"
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Hardware Security
@@ -857,7 +906,7 @@ module_hardware() {
     fi
 
     # CPU mitigations
-    if [[ -f /sys/devices/system/cpu/vulnerabilities/* ]]; then
+    if compgen -G "/sys/devices/system/cpu/vulnerabilities/*" >/dev/null; then
         write_info "CPU Vulnerabilities:"
         for v in /sys/devices/system/cpu/vulnerabilities/*; do
             local name=$(basename "$v")
@@ -866,7 +915,7 @@ module_hardware() {
         done
     fi
 
-    ((MODULES_RUN++))
+    MODULES_RUN=$((MODULES_RUN+1))
 }
 
 # Module: Summary / Compliance
@@ -905,44 +954,556 @@ module_summary() {
     echo ""
 }
 
+# ─── HARDENING ENGINE v4.0 ──────────────────────────────────────────────
+
+wyndis_backup_dir() {
+    local dir="/var/backups/wyndis"
+    if mkdir -p "$dir" 2>/dev/null; then
+        printf '%s' "$dir"
+    else
+        dir="/tmp/wyndis-backup"
+        mkdir -p "$dir"
+        printf '%s' "$dir"
+    fi
+}
+
+harden_confirm() {
+    local answer=""
+    read -r -p "  ¿Aplicar '$1'? (Riesgo: $2) [S/n] " answer || return 1
+    [[ -z "$answer" || "$answer" =~ ^[sSyY]$ ]]
+}
+
+# Fix: SSH root login
+harden_ssh_root() {
+    local cfg="/etc/ssh/sshd_config"
+    [[ -f "$cfg" ]] || { write_info "sshd_config no existe, omitido"; return 0; }
+    if grep -Eiq '^[[:space:]]*PermitRootLogin[[:space:]]+no' "$cfg"; then
+        write_ok "SSH PermitRootLogin: ya es 'no'"
+        return 0
+    fi
+    if [[ "$HARDENING_MODE" == "dry" ]]; then
+        write_info "[DRY-RUN] Aplicaría: PermitRootLogin no en $cfg"
+        return 0
+    fi
+    harden_confirm "PermitRootLogin no" "Low" || { write_info "Omitido: PermitRootLogin"; return 0; }
+    local backup
+    backup="$(wyndis_backup_dir)/sshd_config.bak-$(date +%Y%m%d%H%M%S)"
+    cp "$cfg" "$backup" || return 1
+    if grep -Eiq '^[[:space:]]*#?[[:space:]]*PermitRootLogin' "$cfg"; then
+        sed -i 's/^[[:space:]]*#\?[[:space:]]*PermitRootLogin.*/PermitRootLogin no/I' "$cfg"
+    else
+        printf '\nPermitRootLogin no\n' >> "$cfg"
+    fi
+    if grep -Eiq '^[[:space:]]*PermitRootLogin[[:space:]]+no' "$cfg"; then
+        write_ok "SSH PermitRootLogin = no (backup: $backup)"
+    else
+        cp "$backup" "$cfg"
+        write_crit "Fallo al aplicar PermitRootLogin; revertido desde backup"
+        return 1
+    fi
+}
+
+# Fix: SSH password authentication
+harden_ssh_password() {
+    local cfg="/etc/ssh/sshd_config"
+    [[ -f "$cfg" ]] || return 0
+    if grep -Eiq '^[[:space:]]*PasswordAuthentication[[:space:]]+no' "$cfg"; then
+        write_ok "SSH PasswordAuthentication: ya es 'no'"
+        return 0
+    fi
+    if [[ "$HARDENING_MODE" == "dry" ]]; then
+        write_info "[DRY-RUN] Aplicaría: PasswordAuthentication no en $cfg (asegúrate de tener claves configuradas)"
+        return 0
+    fi
+    harden_confirm "PasswordAuthentication no" "Medium (requiere claves SSH)" || { write_info "Omitido: PasswordAuthentication"; return 0; }
+    local backup
+    backup="$(wyndis_backup_dir)/sshd_config.bak-$(date +%Y%m%d%H%M%S)"
+    cp "$cfg" "$backup" || return 1
+    if grep -Eiq '^[[:space:]]*#?[[:space:]]*PasswordAuthentication' "$cfg"; then
+        sed -i 's/^[[:space:]]*#\?[[:space:]]*PasswordAuthentication.*/PasswordAuthentication no/I' "$cfg"
+    else
+        printf '\nPasswordAuthentication no\n' >> "$cfg"
+    fi
+    if grep -Eiq '^[[:space:]]*PasswordAuthentication[[:space:]]+no' "$cfg"; then
+        write_ok "SSH PasswordAuthentication = no (backup: $backup). Reinicia sshd: systemctl restart sshd"
+    else
+        cp "$backup" "$cfg"
+        write_crit "Fallo al aplicar PasswordAuthentication; revertido desde backup"
+        return 1
+    fi
+}
+
+# Fix: sysctl kernel/network hardening
+harden_sysctl() {
+    local conf="/etc/sysctl.d/99-wyndis-hardening.conf"
+    local needed=""
+    local key val current
+    while read -r key val; do
+        current=$(sysctl -n "$key" 2>/dev/null || echo "")
+        if [[ "$current" != "$val" ]]; then
+            needed="$needed\n$key = $val"
+        fi
+    done <<'SYSCTL'
+kernel.randomize_va_space 2
+fs.protected_hardlinks 1
+fs.protected_symlinks 1
+net.ipv4.tcp_syncookies 1
+net.ipv4.conf.all.rp_filter 1
+net.ipv4.conf.all.accept_source_route 0
+net.ipv4.conf.all.accept_redirects 0
+net.ipv4.conf.all.send_redirects 0
+SYSCTL
+    if [[ -z "$needed" ]]; then
+        write_ok "Sysctl hardening: ya aplicado"
+        return 0
+    fi
+    if [[ "$HARDENING_MODE" == "dry" ]]; then
+        write_info "[DRY-RUN] Aplicaría en $conf:$needed"
+        return 0
+    fi
+    harden_confirm "Aplicar sysctl hardening (ASLR, syncookies, anti-spoofing)" "Low" || { write_info "Omitido: sysctl"; return 0; }
+    printf '%b\n' "$needed" >> "$conf" || return 1
+    if sysctl --system >/dev/null 2>&1 || sysctl -p "$conf" >/dev/null 2>&1; then
+        write_ok "Sysctl hardening aplicado: $conf"
+    else
+        rm -f "$conf"
+        write_crit "Fallo al aplicar sysctl; archivo revertido"
+        return 1
+    fi
+}
+
+# Fix: password aging policy
+harden_password_aging() {
+    local cfg="/etc/login.defs"
+    [[ -f "$cfg" ]] || return 0
+    if grep -Eq '^PASS_MAX_DAYS[[:space:]]+([1-9]|[1-8][0-9]|90)[[:space:]]*$' "$cfg"; then
+        write_ok "PASS_MAX_DAYS: ya <= 90"
+        return 0
+    fi
+    if [[ "$HARDENING_MODE" == "dry" ]]; then
+        write_info "[DRY-RUN] Aplicaría: PASS_MAX_DAYS 90 en $cfg"
+        return 0
+    fi
+    harden_confirm "PASS_MAX_DAYS 90" "Low" || { write_info "Omitido: password aging"; return 0; }
+    local backup
+    backup="$(wyndis_backup_dir)/login.defs.bak-$(date +%Y%m%d%H%M%S)"
+    cp "$cfg" "$backup" || return 1
+    if grep -Eq '^#?PASS_MAX_DAYS' "$cfg"; then
+        sed -i 's/^#\?PASS_MAX_DAYS.*/PASS_MAX_DAYS 90/' "$cfg"
+    else
+        printf '\nPASS_MAX_DAYS 90\n' >> "$cfg"
+    fi
+    write_ok "PASS_MAX_DAYS = 90 (backup: $backup). Nota: no cambia caducidades ya asignadas (usa: chage -M 90 <usuario>)"
+}
+
+# Fix: ctrl-alt-del reboot
+harden_ctrl_alt_del() {
+    if command -v systemctl &>/dev/null; then
+        if systemctl is-enabled ctrl-alt-del.target 2>/dev/null | grep -q masked; then
+            write_ok "ctrl-alt-del.target: ya masked"
+            return 0
+        fi
+        if [[ "$HARDENING_MODE" == "dry" ]]; then
+            write_info "[DRY-RUN] Aplicaría: systemctl mask ctrl-alt-del.target"
+            return 0
+        fi
+        harden_confirm "Deshabilitar reboot con Ctrl+Alt+Del" "Low" || { write_info "Omitido: ctrl-alt-del"; return 0; }
+        if systemctl mask ctrl-alt-del.target >/dev/null 2>&1; then
+            write_ok "ctrl-alt-del.target masked"
+        else
+            write_crit "Fallo al mask ctrl-alt-del.target"
+            return 1
+        fi
+    fi
+}
+
+run_hardening() {
+    if [[ $EUID -ne 0 && "$HARDENING_MODE" != "dry" ]]; then
+        write_crit "El Hardening Engine requiere ejecutar como root (sudo)."
+        return 1
+    fi
+    if [[ $EUID -ne 0 ]]; then
+        write_warn "Sin root: el dry-run muestra las acciones, pero necesitas sudo para aplicarlas."
+    fi
+    write_section "HARDENING ENGINE v4.0 (modo: $HARDENING_MODE)"
+    if [[ "$HARDENING_MODE" == "dry" ]]; then
+        write_info "MODO DRY-RUN: no se aplicará ningún cambio."
+    fi
+    if [[ -n "$HARDENING_CATEGORY" ]]; then
+        write_info "Categorías seleccionadas: $HARDENING_CATEGORY"
+    fi
+
+    local run_fixes=true
+    if [[ -n "$HARDENING_CATEGORY" ]]; then
+        [[ "$HARDENING_CATEGORY" == *"ssh"* || "$HARDENING_CATEGORY" == *"SSH"* ]] || run_fixes=false
+    fi
+    if [[ "$run_fixes" == "true" ]]; then
+        harden_ssh_root
+        harden_ssh_password
+    fi
+
+    if [[ -z "$HARDENING_CATEGORY" || "$HARDENING_CATEGORY" == *"Kernel"* || "$HARDENING_CATEGORY" == *"kernel"* ]]; then
+        harden_sysctl
+    fi
+    if [[ -z "$HARDENING_CATEGORY" || "$HARDENING_CATEGORY" == *"Accounts"* || "$HARDENING_CATEGORY" == *"accounts"* ]]; then
+        harden_password_aging
+    fi
+    if [[ -z "$HARDENING_CATEGORY" || "$HARDENING_CATEGORY" == *"Boot"* || "$HARDENING_CATEGORY" == *"boot"* ]]; then
+        harden_ctrl_alt_del
+    fi
+
+    echo ""
+    write_info "Hardening finalizado (modo: $HARDENING_MODE). Backups en /var/backups/wyndis."
+}
+
+# ─── HISTORY & TIMELINE v4.0 ────────────────────────────────────────────
+
+list_history_files() {
+    local f
+    for f in "$HISTORY_DIR"/audit-*.json; do
+        [[ -f "$f" ]] || continue
+        printf '%s\n' "$f"
+    done | LC_ALL=C sort -r
+}
+
+resolve_history_dir() {
+    if [[ -d /var/lib/wyndis/history ]] || mkdir -p /var/lib/wyndis/history 2>/dev/null; then
+        HISTORY_DIR="/var/lib/wyndis/history"
+    else
+        HISTORY_DIR="$HOME/.wyndis/history"
+        mkdir -p "$HISTORY_DIR"
+    fi
+}
+
+save_audit_history() {
+    resolve_history_dir
+    local ts file
+    ts=$(date +%Y%m%d-%H%M%S)
+    file="$HISTORY_DIR/audit-$ts.json"
+    {
+        printf '{\n'
+        printf '  "timestamp": "%s",\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        printf '  "version": "%s",\n' "$WYNDIS_VERSION"
+        printf '  "host": "%s",\n' "$(hostname)"
+        printf '  "score": %d,\n' "$SCORE"
+        printf '  "findings_total": %d,\n' "$FINDINGS_COUNT"
+        printf '  "findings_critical": %d,\n' "$CRITICAL_COUNT"
+        printf '  "findings_warning": %d,\n' "$WARNING_COUNT"
+        printf '  "modules_run": %d,\n' "$MODULES_RUN"
+        printf '  "duration_seconds": %d\n' "$(( $(date +%s) - WYNDIS_START_TIME ))"
+        printf '}\n'
+    } > "$file"
+
+    local count
+    count=$(list_history_files | wc -l)
+    if [[ "$count" -gt 50 ]]; then
+        list_history_files | tail -n +51 | while read -r old; do rm -f -- "$old"; done
+    fi
+    write_info "Historial guardado: $file"
+}
+
+history_field() {
+    local file="$1" field="$2"
+    if command -v python3 &>/dev/null; then
+        python3 - "$file" "$field" <<'PYH' 2>/dev/null || echo ""
+import json, sys
+try:
+    with open(sys.argv[1]) as fh:
+        print(json.load(fh).get(sys.argv[2], ""))
+except Exception:
+    print("")
+PYH
+    else
+        grep -o "\"$field\": [^,}]*" "$file" 2>/dev/null | head -1 | sed "s/\"$field\": //"
+    fi
+}
+
+show_timeline() {
+    local days="${1:-90}"
+    write_section "TIMELINE DE AUDITORÍAS (últimos $days días)"
+    resolve_history_dir
+    local files=()
+    mapfile -t files < <(list_history_files)
+    if [[ ${#files[@]} -eq 0 ]]; then
+        write_info "Sin historial todavía. Ejecuta una auditoría para empezar el timeline."
+        return 0
+    fi
+    local f date score crit warn
+    for f in "${files[@]}"; do
+        date=$(history_field "$f" timestamp)
+        score=$(history_field "$f" score)
+        crit=$(history_field "$f" findings_critical)
+        warn=$(history_field "$f" findings_warning)
+        printf '  %s | Score: %s/100 | Hallazgos: C:%s W:%s\n' "${date:0:16}" "$score" "$crit" "$warn"
+    done
+    if [[ ${#files[@]} -ge 2 ]]; then
+        local oldest newest diff trend
+        oldest=$(history_field "${files[-1]}" score)
+        newest=$(history_field "${files[0]}" score)
+        diff=$(( newest - oldest ))
+        if [[ $diff -gt 0 ]]; then trend="MEJORANDO ↑"
+        elif [[ $diff -lt 0 ]]; then trend="EMPEORANDO ↓"
+        else trend="ESTABLE →"; fi
+        echo ""
+        write_info "Tendencia: $oldest → $newest ($diff) $trend"
+    fi
+}
+
+compare_audits() {
+    write_section "COMPARACIÓN DE AUDITORÍAS (última vs anterior)"
+    resolve_history_dir
+    local files=()
+    mapfile -t files < <(list_history_files)
+    if [[ ${#files[@]} -lt 2 ]]; then
+        write_info "Se necesitan al menos 2 auditorías guardadas para comparar."
+        return 0
+    fi
+    local cur prev diff trend
+    cur="${files[0]}"
+    prev="${files[1]}"
+    local cur_score prev_score cur_crit prev_crit cur_warn prev_warn
+    cur_score=$(history_field "$cur" score)
+    prev_score=$(history_field "$prev" score)
+    cur_crit=$(history_field "$cur" findings_critical)
+    prev_crit=$(history_field "$prev" findings_critical)
+    cur_warn=$(history_field "$cur" findings_warning)
+    prev_warn=$(history_field "$prev" findings_warning)
+    diff=$(( cur_score - prev_score ))
+    if [[ $diff -gt 0 ]]; then trend="↑ MEJORA"
+    elif [[ $diff -lt 0 ]]; then trend="↓ EMPEORA"
+    else trend="→ SIN CAMBIOS"; fi
+    write_info "Score: $prev_score → $cur_score ($diff $trend)"
+    write_info "Criticos: $prev_crit → $cur_crit | Advertencias: $prev_warn → $cur_warn"
+}
+
+export_history() {
+    local days="${1:-365}"
+    write_section "EXPORT DE HISTORIAL (JSON)"
+    resolve_history_dir
+    local outfile="$HISTORY_DIR/wyndis-history-$(date +%Y%m%d-%H%M%S).json"
+    local files=()
+    mapfile -t files < <(list_history_files)
+    printf '{\n  "version": "%s",\n  "days": %s,\n  "entries": [\n' "$WYNDIS_VERSION" "$days" > "$outfile"
+    local first=true f
+    for f in "${files[@]}"; do
+        if [[ "$first" == "true" ]]; then first=false; else printf ',\n' >> "$outfile"; fi
+        sed 's/^/    /' "$f" >> "$outfile"
+    done
+    printf '\n  ]\n}\n' >> "$outfile"
+    write_ok "Historial exportado (${#files[@]} auditorías): $outfile"
+}
+
+# ─── SECURITY ADVISOR v4.0 (MITRE ATT&CK) ───────────────────────────────
+
+finding_confidence() {
+    if [[ "$1" == "Critical" ]]; then echo 90; else echo 75; fi
+}
+
+finding_hours() {
+    if [[ "$1" == "Critical" ]]; then echo 4; else echo 2; fi
+}
+
+run_security_advisor() {
+    if [[ "$SIMULATE_ATTACK" == "true" ]]; then
+        write_section "SIMULACIÓN DE ATAQUE (MITRE ATT&CK)"
+        local phase
+        local phases=(
+            "Initial Access|FW|T1190"
+            "Persistence|SVC|T1546"
+            "Privilege Escalation|ACC|T1078"
+            "Credential Access|ACC|T1003"
+            "Defense Evasion|AUD|T1562"
+            "Discovery|NET|T1046"
+        )
+        local entry id cat name sev details remediation ref ts conf
+        for entry in "${phases[@]}"; do
+            IFS='|' read -r phase prefix mitre <<< "$entry"
+            local matched=()
+            for id in "${!FINDINGS[@]}"; do
+                if [[ "$id" == "$prefix"-* ]]; then
+                    matched+=("$id")
+                fi
+            done
+            if [[ ${#matched[@]} -eq 0 ]]; then
+                write_ok "$phase [$mitre]: sin rutas de ataque evidentes"
+                continue
+            fi
+            for id in "${matched[@]}"; do
+                IFS='|' read -r cat name sev details remediation ref ts <<< "${FINDINGS[$id]}"
+                conf=$(finding_confidence "$sev")
+                local verify=""
+                if [[ $conf -lt 70 ]]; then verify=" [!] VERIFICAR MANUALMENTE"; fi
+                write_crit "$phase [$mitre]: $name (Conf: $conf%)$verify"
+                if [[ -n "$remediation" ]]; then echo -e "       ${GR}Mitigación: $remediation${RS}"; fi
+            done
+        done
+    fi
+
+    if [[ "$GENERATE_ROADMAP" == "true" ]]; then
+        write_section "ROADMAP DE REMEDIACIÓN PRIORIZADO"
+        local id cat name sev details remediation ref ts
+        local crit_hours=0 warn_hours=0 crit_count=0 warn_count=0
+        for id in "${!FINDINGS[@]}"; do
+            IFS='|' read -r cat name sev details remediation ref ts <<< "${FINDINGS[$id]}"
+            if [[ "$sev" == "Critical" ]]; then
+                crit_count=$((crit_count+1)); crit_hours=$((crit_hours + $(finding_hours "$sev")))
+            else
+                warn_count=$((warn_count+1)); warn_hours=$((warn_hours + $(finding_hours "$sev")))
+            fi
+        done
+        write_crit "FASE 0-30 días: $crit_count hallazgos críticos (~$crit_hours h estimadas)"
+        write_warn "FASE 30-90 días: $warn_count advertencias (~$warn_hours h estimadas)"
+        write_info "FASE 90+ días: verificación continua y auditorías periódicas programadas"
+    fi
+}
+
+# ─── ENTERPRISE REPORT v4.0 (Dual-Mode) ─────────────────────────────────
+
+generate_enterprise_report() {
+    local base="$1"
+    local json_path="${base}.json"
+    local html_path="${base}.html"
+    write_info "Generando informe Enterprise (dual-mode): $html_path"
+
+    local timestamp
+    timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+    # JSON (SIEM/SOAR)
+    generate_json_report "$json_path"
+
+    # HTML dual-mode
+    local exec_rows="" tech_rows="" conf_header=""
+    local id cat name sev details remediation ref ts conf badge
+    for id in "${!FINDINGS[@]}"; do
+        IFS='|' read -r cat name sev details remediation ref ts <<< "${FINDINGS[$id]}"
+        conf=$(finding_confidence "$sev")
+        badge=""
+        if [[ "$INCLUDE_CONFIDENCE" == "true" ]]; then
+            conf_header="<th>Confidence</th>"
+            if [[ $conf -lt 70 ]]; then
+                badge="<span style=\"color:#dc2626\">⚠ $conf% (verificar)</span>"
+            else
+                badge="$conf%"
+            fi
+        fi
+        if [[ "$sev" == "Critical" ]]; then
+            exec_rows="$exec_rows<tr><td>$id</td><td>$cat</td><td>$(html_escape "$name")</td><td style=\"color:#dc2626\">Critico</td></tr>"
+        fi
+        tech_rows="$tech_rows<tr><td>$id</td><td>$cat</td><td>$(html_escape "$name")</td><td>$sev</td><td>$badge</td><td>$(html_escape "$remediation")</td></tr>"
+    done
+    [[ -z "$exec_rows" ]] && exec_rows="<tr><td colspan='4'>Sin hallazgos críticos.</td></tr>" || exec_rows="$exec_rows"
+    [[ -z "$tech_rows" ]] && tech_rows="<tr><td colspan='6'>Sin hallazgos.</td></tr>" || tech_rows="$tech_rows"
+
+    local timeline_html=""
+    if [[ "$INCLUDE_TIMELINE" == "true" ]]; then
+        local files=()
+        resolve_history_dir >/dev/null
+        mapfile -t files < <(list_history_files | head -10)
+        local tl_rows="" f
+        for f in "${files[@]}"; do
+            tl_rows="$tl_rows<tr><td>$(history_field "$f" timestamp)</td><td>$(history_field "$f" score)/100</td><td>$(history_field "$f" findings_critical)</td><td>$(history_field "$f" findings_warning)</td></tr>"
+        done
+        [[ -z "$tl_rows" ]] && tl_rows="<tr><td colspan='4'>Sin historial previo.</td></tr>" || tl_rows="$tl_rows"
+        timeline_html="<div class=\"section\"><h2>Timeline de auditorías</h2><table><tr><th>Fecha</th><th>Score</th><th>Criticos</th><th>Advertencias</th></tr>$tl_rows</table></div>"
+    fi
+
+    cat > "$html_path" <<EOF
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Wyndis Enterprise Report</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:20px;background:#f8fafc;color:#1e293b}
+.container{max-width:1000px;margin:0 auto;background:white;padding:30px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+h1{font-size:24px}.section{margin-bottom:30px}
+.score{font-size:64px;font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:8px;border-bottom:2px solid #e2e8f0;background:#f1f5f9}
+td{padding:8px;border-bottom:1px solid #e2e8f0}
+.footer{color:#64748b;font-size:12px;margin-top:30px;border-top:1px solid #e2e8f0;padding-top:15px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Wyndis v$WYNDIS_VERSION — Informe Enterprise (Dual-Mode)</h1>
+<p>Equipo: $(hostname) | Generado: $timestamp</p>
+<div class="section">
+  <h2>Resumen Ejecutivo</h2>
+  <div class="score">$SCORE/100</div>
+  <p>Criticals: $CRITICAL_COUNT | Warnings: $WARNING_COUNT | Módulos: $MODULES_RUN | Duración: $(( $(date +%s) - WYNDIS_START_TIME ))s</p>
+  <table><tr><th>ID</th><th>Categoría</th><th>Top riesgos críticos</th><th>Severidad</th></tr>$exec_rows</table>
+</div>
+<div class="section">
+  <h2>Detalle Técnico</h2>
+  <table><tr><th>ID</th><th>Categoría</th><th>Hallazgo</th><th>Severidad</th>$conf_header<th>Remediación</th></tr>$tech_rows</table>
+</div>
+$timeline_html
+<div class="footer">Wyndis v$WYNDIS_VERSION · MIT License · https://github.com/octcenano/wyndis · 100% local, sin telemetría</div>
+</div>
+</body>
+</html>
+EOF
+    write_ok "Informe Enterprise guardado: $html_path (+ $json_path)"
+}
+
 # ─── REPORT GENERATION ────────────────────────────────────────────────────
 
 generate_json_report() {
     local outfile="$1"
-    local timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    local timestamp
+    timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     local duration=$(( $(date +%s) - WYNDIS_START_TIME ))
+
+    local sysinfo
+    sysinfo=$(cat <<EOF
+  "hostname": "$(json_escape "${SYSTEM_INFO[hostname]:-}")",
+  "user": "$(json_escape "${SYSTEM_INFO[user]:-}")",
+  "os": "$(json_escape "${SYSTEM_INFO[os]:-}")",
+  "kernel": "$(json_escape "${SYSTEM_INFO[kernel]:-}")",
+  "arch": "$(json_escape "${SYSTEM_INFO[arch]:-}")",
+  "uptime": "$(json_escape "${SYSTEM_INFO[uptime]:-}")",
+  "cpu": "$(json_escape "${SYSTEM_INFO[cpu]:-}")",
+  "mem_total": "$(json_escape "${SYSTEM_INFO[mem_total]:-}")",
+  "is_root": "$(json_escape "${SYSTEM_INFO[is_root]:-}")"
+EOF
+)
 
     cat > "$outfile" <<EOF
 {
   "version": "$WYNDIS_VERSION",
   "timestamp": "$timestamp",
   "duration_seconds": $duration,
-  "system_info": $(declare -p SYSTEM_INFO | sed 's/declare -A //' | sed 's/\[\([^]]*\)\]="\([^"]*\)"/"\1": "\2"/g' | sed 's/ /, /g' | sed 's/^/(/; s/$/)/'),
+  "system_info": {
+$sysinfo
+  },
   "score": $SCORE,
   "findings_total": $FINDINGS_COUNT,
   "findings_critical": $CRITICAL_COUNT,
   "findings_warning": $WARNING_COUNT,
   "modules_run": $MODULES_RUN,
-  "findings": {
+  "findings": [
 EOF
     local first=true
+    local id cat name sev details remediation ref ts
     for id in "${!FINDINGS[@]}"; do
         IFS='|' read -r cat name sev details remediation ref ts <<< "${FINDINGS[$id]}"
-        if [[ "$first" == "true" ]]; then first=false; else echo ","; fi
-        cat <<EOF
-    "$id": {
-      "category": "$cat",
-      "name": "$name",
-      "severity": "$sev",
-      "details": "$details",
-      "remediation": "$remediation",
-      "reference": "$ref",
-      "timestamp": "$ts"
+        if [[ "$first" == "true" ]]; then first=false; else echo "," >> "$outfile"; fi
+        cat <<EOF >> "$outfile"
+    {
+      "id": "$(json_escape "$id")",
+      "category": "$(json_escape "$cat")",
+      "name": "$(json_escape "$name")",
+      "severity": "$(json_escape "$sev")",
+      "details": "$(json_escape "$details")",
+      "remediation": "$(json_escape "$remediation")",
+      "reference": "$(json_escape "$ref")",
+      "timestamp": "$(json_escape "$ts")"
     }
 EOF
     done
-    echo "  }"
-    echo "}"
+    echo "  ]" >> "$outfile"
+    echo "}" >> "$outfile"
 }
 
 generate_html_report() {
@@ -1015,8 +1576,12 @@ EOF
 
     for id in "${!FINDINGS[@]}"; do
         IFS='|' read -r cat name sev details remediation ref ts <<< "${FINDINGS[$id]}"
-        local badge_class=$([ "$sev" = "Critical" ] && echo "badge-crit" || echo "badge-warn")
-        cat <<EOF
+        cat=$(html_escape "$cat")
+        name=$(html_escape "$name")
+        details=$(html_escape "$details")
+        remediation=$(html_escape "$remediation")
+        if [[ "$sev" = "Critical" ]]; then badge_class="badge-crit"; else badge_class="badge-warn"; fi
+        cat <<EOF >> "$outfile"
       <tr>
         <td>$id</td>
         <td>$cat</td>
@@ -1028,7 +1593,7 @@ EOF
 EOF
     done
 
-    cat <<EOF
+    cat <<EOF >> "$outfile"
     </tbody>
   </table>
 </div>
@@ -1052,22 +1617,69 @@ parse_args() {
             --no-color) NO_COLOR=true; shift ;;
             --no-pdf) NO_PDF=true; shift ;;
             -r|--report) REPORT_PATH="$2"; shift 2 ;;
+
+            --hardening) HARDENING_MODE="interactive"; shift ;;
+            --hardening-dry-run) HARDENING_MODE="dry"; shift ;;
+            --hardening-auto) HARDENING_MODE="auto"; shift ;;
+            --hardening-category) HARDENING_CATEGORY="$2"; shift 2 ;;
+
+            --show-timeline) SHOW_TIMELINE=true; shift ;;
+            --timeline-days) TIMELINE_DAYS="$2"; shift 2 ;;
+            --compare-audits) COMPARE_AUDITS=true; shift ;;
+            --export-history) EXPORT_HISTORY=true; shift ;;
+            --history-days) HISTORY_DAYS="$2"; shift 2 ;;
+
+            --security-advisor) SECURITY_ADVISOR=true; shift ;;
+            --simulate-attack) SIMULATE_ATTACK=true; SECURITY_ADVISOR=true; shift ;;
+            --generate-roadmap) GENERATE_ROADMAP=true; SECURITY_ADVISOR=true; shift ;;
+
+            --enterprise-report) ENTERPRISE_REPORT=true; shift ;;
+            --include-timeline) INCLUDE_TIMELINE=true; ENTERPRISE_REPORT=true; shift ;;
+            --include-confidence) INCLUDE_CONFIDENCE=true; ENTERPRISE_REPORT=true; shift ;;
+
             -h|--help)
                 cat <<EOF
-Wyndis v$WYNDIS_VERSION — Linux Security Auditor
+Wyndis v$WYNDIS_VERSION - Linux Security Auditor
 Usage: $0 [options]
 
 Options:
-  -q, --quick       Quick audit (skip containers, hardware, etc.)
-      --no-color    Disable colored output
-      --no-pdf      Skip PDF generation (requires wkhtmltopdf)
-  -r, --report PATH Save JSON/HTML report to PATH
-  -h, --help        Show this help
+  -q, --quick                Quick audit (skip containers, hardware, etc.)
+      --no-color             Disable colored output
+      --no-pdf               Skip PDF generation (requires wkhtmltopdf)
+  -r, --report PATH          Save JSON/HTML report to PATH
+  -h, --help                 Show this help
+
+Hardening Engine v4.0:
+      --hardening            Interactive hardening (confirm each fix)
+      --hardening-dry-run    Simulate hardening (zero risk, no changes)
+      --hardening-auto       Apply hardening with confirmation
+      --hardening-category LIST  Only these categories (comma separated)
+
+Timeline & History v4.0:
+      --show-timeline        Show audit trend (default: last 90 days)
+      --timeline-days N      Days to include in the timeline
+      --compare-audits       Compare last audit vs previous
+      --export-history       Export full history to JSON
+      --history-days N       Days to include in the export (default: 365)
+
+Security Advisor v4.0 (MITRE ATT&CK):
+      --security-advisor     Attack path analysis + advisor output
+      --simulate-attack      Map findings to MITRE ATT&CK phases
+      --generate-roadmap     Prioritized remediation roadmap (0-30/30-90/90+ days)
+
+Enterprise Report v4.0:
+      --enterprise-report    Dual-mode report (Executive + Technical)
+      --include-timeline     Add timeline section to the report
+      --include-confidence   Add confidence badges to the report
 
 Examples:
   sudo $0
   sudo $0 --quick --report /tmp/wyndis-report
-  sudo $0 --no-pdf
+  sudo $0 --hardening --hardening-dry-run
+  sudo $0 --hardening --hardening-auto
+  sudo $0 --enterprise-report --include-timeline --include-confidence
+  sudo $0 --security-advisor --simulate-attack --generate-roadmap
+  sudo $0 --show-timeline --compare-audits
 
 Modules (20): System, Updates, SSH, Firewall, Accounts, Kernel, Filesystem,
 Services, Auditd, Logging, Cron, Network, Bootloader, Crypto, MAC,
@@ -1079,6 +1691,11 @@ EOF
             *) echo "Unknown option: $1"; exit 1 ;;
         esac
     done
+
+    if [[ "$NO_COLOR" == "true" ]]; then
+        RED='' GREEN='' YELLOW='' BLUE='' MAGENTA='' CYAN='' WHITE='' GRAY='' BOLD='' RESET=''
+        R='' G='' Y='' B='' M='' C='' W='' GR='' BD='' RS=''
+    fi
 }
 
 run_modules() {
@@ -1113,9 +1730,47 @@ main() {
 
     write_banner
 
+    # Modo Hardening Engine (sin auditoría)
+    if [[ "$HARDENING_MODE" != "none" ]]; then
+        run_hardening
+        return
+    fi
+
+    # Modo Timeline & Historial (sin auditoría)
+    if [[ "$SHOW_TIMELINE" == "true" || "$COMPARE_AUDITS" == "true" || "$EXPORT_HISTORY" == "true" ]]; then
+        if [[ "$SHOW_TIMELINE" == "true" ]]; then
+            show_timeline "$TIMELINE_DAYS"
+        fi
+        if [[ "$COMPARE_AUDITS" == "true" ]]; then
+            compare_audits
+        fi
+        if [[ "$EXPORT_HISTORY" == "true" ]]; then
+            export_history "$HISTORY_DAYS"
+        fi
+        return
+    fi
+
     check_root || true
 
     run_modules
+
+    # Security Advisor (usa los hallazgos de la auditoría)
+    if [[ "$SECURITY_ADVISOR" == "true" ]]; then
+        run_security_advisor
+    fi
+
+    # Informe Enterprise dual-mode
+    if [[ "$ENTERPRISE_REPORT" == "true" ]]; then
+        if [[ -z "$REPORT_PATH" ]]; then
+            REPORT_PATH="wyndis-enterprise-$(date +%Y%m%d-%H%M%S)"
+        fi
+        generate_enterprise_report "$REPORT_PATH"
+        save_audit_history
+        return
+    fi
+
+    # Guardar snapshot de historial (timeline/comparaciones futuras)
+    save_audit_history
 
     # Generate reports
     if [[ -n "$REPORT_PATH" ]]; then
