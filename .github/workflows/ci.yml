@@ -129,7 +129,7 @@ jobs:
       - name: Smoke test — quick audit with JSON export
         shell: pwsh
         run: |
-          ./wyndis/wyndis.ps1 -Quick -NoPdf -NoColor -ReportPath "$env:RUNNER_TEMP/wyndis-report"
+          ./wyndis/wyndis.ps1 -Quick -NoPdf -NoColor -ExportJson -JsonOutputPath "$env:RUNNER_TEMP/wyndis-report.json"
           if (-not (Test-Path "$env:RUNNER_TEMP/wyndis-report.json")) {
             Write-Error "JSON report was not generated"
             exit 1

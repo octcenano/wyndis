@@ -128,29 +128,6 @@ function Start-Wyndis {
         return
     }
 
-    # Export JSON standalone
-    if ($ExportJson -and -not $EnterpriseReport) {
-        $path = if ($JsonOutputPath) { $JsonOutputPath } else { "$env:USERPROFILE\Desktop\Wyndis-Export-$(Get-Date -Format 'yyyyMMdd-HHmmss').json" }
-        $export = @{
-            Version     = $Script:WyndisVersion
-            Timestamp   = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-            DurationSec = $Script:AuditDuration
-            Host        = $Script:SystemInfo.ComputerName
-            OS          = $Script:SystemInfo.OSName
-            Kernel      = $Script:SystemInfo.OSVersion
-            User        = "$($Script:SystemInfo.UserName)@$($Script:SystemInfo.Domain)"
-            IsAdmin     = $Script:SystemInfo.IsAdmin
-            Score       = $Script:Score
-            Findings    = $Script:Findings
-            AttackSim   = $global:WyndisAttackSimulation
-            Roadmap     = $global:WyndisRoadmap
-            History     = Load-WyndisHistory -Limit 50
-        }
-        $export | ConvertTo-Json -Depth 8 | Out-File -FilePath $path -Encoding UTF8
-        Write-WyndisOk "JSON exportado: $path"
-        return
-    }
-
     # Auditoría completa
     Write-WyndisSection '1. Información del sistema'
     Invoke-WyndisSystemInfo
@@ -261,6 +238,28 @@ function Start-Wyndis {
 
     # Save snapshot for history/timeline
     Save-WyndisAuditSnapshot -Score $score
+
+    # Export JSON (post-audit, incluye hallazgos y score reales)
+    if ($ExportJson -and -not $EnterpriseReport) {
+        $path = if ($JsonOutputPath) { $JsonOutputPath } else { "$env:USERPROFILE\Desktop\Wyndis-Export-$(Get-Date -Format 'yyyyMMdd-HHmmss').json" }
+        $export = @{
+            Version     = $Script:WyndisVersion
+            Timestamp   = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            DurationSec = $Script:AuditDuration
+            Host        = $Script:SystemInfo.ComputerName
+            OS          = $Script:SystemInfo.OSName
+            Kernel      = $Script:SystemInfo.OSVersion
+            User        = "$($Script:SystemInfo.UserName)@$($Script:SystemInfo.Domain)"
+            IsAdmin     = $Script:SystemInfo.IsAdmin
+            Score       = $Script:Score
+            Findings    = $Script:Findings
+            AttackSim   = $global:WyndisAttackSimulation
+            Roadmap     = $global:WyndisRoadmap
+            History     = Load-WyndisHistory -Limit 50
+        }
+        $export | ConvertTo-Json -Depth 8 | Out-File -FilePath $path -Encoding UTF8
+        Write-WyndisOk "JSON exportado: $path"
+    }
 
     # Enterprise Report v5.0
     if ($EnterpriseReport) {
